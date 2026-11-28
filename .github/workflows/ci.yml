@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install pinned Rust toolchain
-        uses: dtolnay/rust-toolchain@master
+        run: rustup show active-toolchain
         # Reads channel and components directly from rust-toolchain.toml
 
       - name: Cache Cargo registry and target
