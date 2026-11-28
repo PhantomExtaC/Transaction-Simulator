@@ -1,0 +1,55 @@
+# ==============================================================================
+# STYX PROTOCOL — .gitignore
+# ==============================================================================
+
+# --- Raw datasets & simulation outputs (NEVER commit) ---
+# Raw IBM AML files and processed local datasets stay local only.
+data/
+# Generated synthetic datasets, manifests, and validation runs stay local only.
+output/
+
+# --- Parquet files (ignored globally, EXCEPT small cross-language fixtures) ---
+*.parquet
+!fixtures/**/*.parquet
+
+# --- Rust build artifacts ---
+target/
+**/*.rs.bk
+# Note: Cargo.lock IS committed for reproducible builds (D28).
+
+# --- CUDA build artifacts (compiled locally via build.rs / nvcc) ---
+*.cubin
+*.ptx
+*.fatbin
+*.o
+
+# --- Lean 4 build artifacts ---
+formal/.lake/
+formal/build/
+
+# --- Python virtual environment & caches ---
+python/.venv/
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+
+# --- Node / Dashboard (Phase 12) ---
+node_modules/
+dashboard/dist/
+dashboard/.vite/
+
+# --- Editor & OS noise ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# --- Local secrets / credentials ---
+.env
+.env.*
+kaggle.json
