@@ -1,0 +1,18 @@
+[package]
+name = "styx-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+styx-core.workspace = true
+styx-data.workspace = true
+styx-generator.workspace = true
+styx-fraud.workspace = true
+styx-typologies.workspace = true
+styx-stream.workspace = true
+styx-validation.workspace = true
+
+[lints]
+workspace = true

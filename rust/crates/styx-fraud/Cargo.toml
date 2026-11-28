@@ -1,0 +1,13 @@
+[package]
+name = "styx-fraud"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+styx-core.workspace = true
+styx-typologies.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,40 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/styx-core",
+    "crates/styx-data",
+    "crates/styx-generator",
+    "crates/styx-fraud",
+    "crates/styx-typologies",
+    "crates/styx-gpu",
+    "crates/styx-api",
+    "crates/styx-stream",
+    "crates/styx-validation",
+    "crates/styx-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.0"
+
+[workspace.dependencies]
+styx-core = { version = "0.1.0", path = "crates/styx-core" }
+styx-data = { version = "0.1.0", path = "crates/styx-data" }
+styx-generator = { version = "0.1.0", path = "crates/styx-generator" }
+styx-fraud = { version = "0.1.0", path = "crates/styx-fraud" }
+styx-typologies = { version = "0.1.0", path = "crates/styx-typologies" }
+styx-gpu = { version = "0.1.0", path = "crates/styx-gpu" }
+styx-api = { version = "0.1.0", path = "crates/styx-api" }
+styx-stream = { version = "0.1.0", path = "crates/styx-stream" }
+styx-validation = { version = "0.1.0", path = "crates/styx-validation" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+undocumented_unsafe_blocks = "deny"
