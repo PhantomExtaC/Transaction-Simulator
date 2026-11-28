@@ -1,0 +1,80 @@
+name: STYX CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-ci:
+    name: Rust CI (CPU-only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        # Reads channel and components directly from rust-toolchain.toml
+
+      - name: Cache Cargo registry and target
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Install workspace CLI tools
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just,cargo-nextest,cargo-deny
+
+      - name: Run full local CI gate (CPU-only; no --features cuda)
+        run: just ci
+
+  lean-ci:
+    name: Lean 4 Formal Spec
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if Lean project exists
+        id: check-lean
+        run: |
+          if [ -f formal/lakefile.toml ] || [ -f formal/lakefile.lean ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "No Lean project yet (formal/lakefile.toml not found) — skipping."
+          fi
+
+      - name: Cache elan and .lake
+        if: steps.check-lean.outputs.exists == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan
+            formal/.lake
+          key: lean-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.*') }}
+          restore-keys: |
+            lean-${{ runner.os }}-
+
+      - name: Install elan (Lean 4)
+        if: steps.check-lean.outputs.exists == 'true'
+        run: |
+          if ! command -v elan >/dev/null 2>&1; then
+            curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build Lean formal specification
+        if: steps.check-lean.outputs.exists == 'true'
+        working-directory: formal
+        run: lake build
