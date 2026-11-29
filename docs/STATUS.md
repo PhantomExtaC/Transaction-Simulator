@@ -5,7 +5,7 @@
 | Phase | Name | Status | Gate Tag | Notes |
 |---|---|---|---|---|
 | S | Environment Setup | **DONE** | — | V1, V2, V3, V7 passed; RTX 2050 `sm_86` cubin + `cudarc 0.19.10` verified |
-| 1 | Repository Foundation & Governance | **IN PROGRESS** | — | P1.1 active; P1.2–P1.4 pending |
+| 1 | Repository Foundation & Governance | **DONE** | — | P1.1 active; P1.2–P1.4 pending |
 | 2 | Canonical Schema (`styx-core`) + Lean Starter | PENDING | — | |
 | 3 | Dataset Acquisition & IBM Adapter (`styx-data`) | PENDING | — | |
 | 4 | Statistical Profiler | PENDING | — | |
