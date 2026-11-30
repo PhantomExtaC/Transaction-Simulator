@@ -1,0 +1,107 @@
+# STYX PROTOCOL — IBM AML HI-Small Dataset Adapter Configuration
+# All dataset-specific column indices, currency names, and payment formats live here (Rule 1).
+
+[dataset]
+name = "ibm_aml_hi_small"
+delimiter = ","
+has_header = true
+time_resolution = "minute"
+timestamp_format = "%Y/%m/%d %H:%M"
+timezone_policy = "naive_utc"
+
+[[columns]]
+source_name = "Timestamp"
+source_index = 0
+target_field = "timestamp"
+missing_policy = "reject"
+
+[[columns]]
+source_name = "From Bank"
+source_index = 1
+target_field = "source_bank"
+missing_policy = "reject"
+
+[[columns]]
+source_name = "Account"
+source_index = 2
+target_field = "source_account"
+missing_policy = "reject"
+
+[[columns]]
+source_name = "To Bank"
+source_index = 3
+target_field = "destination_bank"
+missing_policy = "reject"
+
+[[columns]]
+source_name = "Account"
+source_index = 4
+target_field = "destination_account"
+missing_policy = "reject"
+
+[[columns]]
+source_name = "Amount Received"
+source_index = 5
+target_field = "amount_received"
+missing_policy = "reject"
+
+[[columns]]
+source_name = "Receiving Currency"
+source_index = 6
+target_field = "currency_received"
+missing_policy = "reject"
+
+[[columns]]
+source_name = "Amount Paid"
+source_index = 7
+target_field = "amount_sent"
+missing_policy = "reject"
+
+[[columns]]
+source_name = "Payment Currency"
+source_index = 8
+target_field = "currency_sent"
+missing_policy = "reject"
+
+[[columns]]
+source_name = "Payment Format"
+source_index = 9
+target_field = "payment_format"
+missing_policy = "reject"
+
+[label]
+source_name = "Is Laundering"
+source_index = 10
+positive_values = ["1"]
+negative_values = ["0"]
+missing_policy = "reject"
+
+[currencies]
+"US Dollar"         = { code = "USD", exponent = 2 }
+"Euro"              = { code = "EUR", exponent = 2 }
+"Yuan"              = { code = "CNY", exponent = 2 }
+"Yen"               = { code = "JPY", exponent = 0 }
+"UK Pound"          = { code = "GBP", exponent = 2 }
+"Ruble"             = { code = "RUB", exponent = 2 }
+"Australian Dollar" = { code = "AUD", exponent = 2 }
+"Canadian Dollar"   = { code = "CAD", exponent = 2 }
+"Swiss Franc"       = { code = "CHF", exponent = 2 }
+"Brazil Real"       = { code = "BRL", exponent = 2 }
+"Mexican Peso"      = { code = "MXN", exponent = 2 }
+"Rupee"             = { code = "INR", exponent = 2 }
+"Saudi Riyal"       = { code = "SAR", exponent = 2 }
+"Shekel"            = { code = "ILS", exponent = 2 }
+"Bitcoin"           = { code = "BTC", exponent = 8 }
+
+[payment_formats]
+"Cheque"       = "Cheque"
+"Credit Card"  = "Credit Card"
+"ACH"          = "ACH"
+"Wire"         = "Wire"
+"Cash"         = "Cash"
+"Reinvestment" = "Reinvestment"
+"Bitcoin"      = "Bitcoin"
+
+[companion]
+accounts_file = "HI-Small_Accounts.csv"
+patterns_file = "HI-Small_Patterns.txt"
