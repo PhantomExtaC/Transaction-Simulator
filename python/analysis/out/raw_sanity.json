@@ -1,0 +1,387 @@
+{
+  "categorical_distinct_values": {
+    "Is Laundering": {
+      "0": 5073168,
+      "1": 5177
+    },
+    "Payment Currency": {
+      "Australian Dollar": 136769,
+      "Bitcoin": 146066,
+      "Brazil Real": 70703,
+      "Canadian Dollar": 140042,
+      "Euro": 1168297,
+      "Mexican Peso": 110159,
+      "Ruble": 155178,
+      "Rupee": 190202,
+      "Saudi Riyal": 89014,
+      "Shekel": 192184,
+      "Swiss Franc": 234860,
+      "UK Pound": 180738,
+      "US Dollar": 1895172,
+      "Yen": 155209,
+      "Yuan": 213752
+    },
+    "Payment Format": {
+      "ACH": 600797,
+      "Bitcoin": 146091,
+      "Cash": 490891,
+      "Cheque": 1864331,
+      "Credit Card": 1323324,
+      "Reinvestment": 481056,
+      "Wire": 171855
+    },
+    "Receiving Currency": {
+      "Australian Dollar": 138511,
+      "Bitcoin": 148151,
+      "Brazil Real": 71544,
+      "Canadian Dollar": 141357,
+      "Euro": 1172017,
+      "Mexican Peso": 111030,
+      "Ruble": 157361,
+      "Rupee": 192065,
+      "Saudi Riyal": 89971,
+      "Shekel": 194988,
+      "Swiss Franc": 237884,
+      "UK Pound": 181255,
+      "US Dollar": 1879341,
+      "Yen": 156319,
+      "Yuan": 206551
+    }
+  },
+  "entities": {
+    "unique_accounts_combined": 515080,
+    "unique_banks_combined": 30528,
+    "unique_dest_accounts": 420636,
+    "unique_from_banks": 30528,
+    "unique_source_accounts": 496995,
+    "unique_to_banks": 15850
+  },
+  "laundering": {
+    "count": 5177,
+    "distinct_raw_values": {
+      "0": 5073168,
+      "1": 5177
+    },
+    "rate": 0.0010194266045335635
+  },
+  "per_column_null_counts": {
+    "[0] Timestamp": 0,
+    "[10] Is Laundering": 0,
+    "[1] From Bank": 0,
+    "[2] Account": 0,
+    "[3] To Bank": 0,
+    "[4] Account": 0,
+    "[5] Amount Received": 0,
+    "[6] Receiving Currency": 0,
+    "[7] Amount Paid": 0,
+    "[8] Payment Currency": 0,
+    "[9] Payment Format": 0
+  },
+  "per_currency_amounts": {
+    "amount_paid": {
+      "Australian Dollar": {
+        "count": 136769,
+        "max": 2474350163.85,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Bitcoin": {
+        "count": 146066,
+        "max": 135890.107125,
+        "max_observed_decimal_places": 6,
+        "min": 1e-06,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Brazil Real": {
+        "count": 70703,
+        "max": 149963208139.35,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Canadian Dollar": {
+        "count": 140042,
+        "max": 21500692156.37,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Euro": {
+        "count": 1168297,
+        "max": 13463989346.24,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Mexican Peso": {
+        "count": 110159,
+        "max": 30893133697.47,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Ruble": {
+        "count": 155178,
+        "max": 626035501453.45,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Rupee": {
+        "count": 190202,
+        "max": 965933305301.71,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Saudi Riyal": {
+        "count": 89014,
+        "max": 3725980237.05,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Shekel": {
+        "count": 192184,
+        "max": 9494645650.85,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Swiss Franc": {
+        "count": 234860,
+        "max": 3576835693.12,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "UK Pound": {
+        "count": 180738,
+        "max": 1397665064.97,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "US Dollar": {
+        "count": 1895172,
+        "max": 16620608535.74,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Yen": {
+        "count": 155209,
+        "max": 1046302363293.48,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Yuan": {
+        "count": 213752,
+        "max": 5243592783.03,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      }
+    },
+    "amount_received": {
+      "Australian Dollar": {
+        "count": 138511,
+        "max": 2474350163.85,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Bitcoin": {
+        "count": 148151,
+        "max": 135890.107125,
+        "max_observed_decimal_places": 6,
+        "min": 1e-06,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Brazil Real": {
+        "count": 71544,
+        "max": 149963208139.35,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Canadian Dollar": {
+        "count": 141357,
+        "max": 21500692156.37,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Euro": {
+        "count": 1172017,
+        "max": 13463989346.24,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Mexican Peso": {
+        "count": 111030,
+        "max": 30893133697.47,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Ruble": {
+        "count": 157361,
+        "max": 626035501453.45,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Rupee": {
+        "count": 192065,
+        "max": 965933305301.71,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Saudi Riyal": {
+        "count": 89971,
+        "max": 3725980237.05,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Shekel": {
+        "count": 194988,
+        "max": 9494645650.85,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Swiss Franc": {
+        "count": 237884,
+        "max": 3576835693.12,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "UK Pound": {
+        "count": 181255,
+        "max": 1397665064.97,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "US Dollar": {
+        "count": 1879341,
+        "max": 16620608535.74,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Yen": {
+        "count": 156319,
+        "max": 1046302363293.48,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      },
+      "Yuan": {
+        "count": 206551,
+        "max": 5243592783.03,
+        "max_observed_decimal_places": 2,
+        "min": 0.01,
+        "negative_count": 0,
+        "unparseable_count": 0,
+        "zero_count": 0
+      }
+    }
+  },
+  "raw_file_path": "data/raw/HI-Small_Trans.csv",
+  "raw_file_sha256": "b19d39f515523373f991b689c07e11e7b0b95c17a2c27a87d91584ae16c5b040",
+  "raw_headers": [
+    "Timestamp",
+    "From Bank",
+    "Account",
+    "To Bank",
+    "Account",
+    "Amount Received",
+    "Receiving Currency",
+    "Amount Paid",
+    "Payment Currency",
+    "Payment Format",
+    "Is Laundering"
+  ],
+  "row_count": 5078345,
+  "timestamp": {
+    "format_used": "%Y/%m/%d %H:%M",
+    "max_epoch_secs": 1663517880,
+    "max_utc": "2022-09-18T16:18:00",
+    "min_epoch_secs": 1661990400,
+    "min_utc": "2022-09-01T00:00:00",
+    "non_zero_seconds_count": 0,
+    "unparseable_count": 0
+  },
+  "transfers": {
+    "same_bank_count": 691255,
+    "same_bank_rate": 0.13611816448075112,
+    "self_transfer_count": 591212,
+    "self_transfer_rate": 0.11641824255736859
+  }
+}

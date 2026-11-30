@@ -80,7 +80,7 @@ missing_policy = "reject"
 "US Dollar"         = { code = "USD", exponent = 2 }
 "Euro"              = { code = "EUR", exponent = 2 }
 "Yuan"              = { code = "CNY", exponent = 2 }
-"Yen"               = { code = "JPY", exponent = 0 }
+"Yen"               = { code = "JPY", exponent = 2 } # IBM AML formats Yen with 2 decimal places
 "UK Pound"          = { code = "GBP", exponent = 2 }
 "Ruble"             = { code = "RUB", exponent = 2 }
 "Australian Dollar" = { code = "AUD", exponent = 2 }

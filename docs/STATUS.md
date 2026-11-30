@@ -7,7 +7,7 @@
 | S | Environment Setup | **DONE** | — | V1, V2, V3, V7 passed; RTX 2050 `sm_86` cubin + `cudarc 0.19.10` verified |
 | 1 | Repository Foundation & Governance | **DONE** | — | P1.1 active; P1.2–P1.4 pending |
 | 2 | Canonical Schema (`styx-core`) + Lean Starter | **DONE** | — | |
-| 3 | Dataset Acquisition & IBM Adapter (`styx-data`) | PENDING | — | |
+| 3 | Dataset Acquisition & IBM Adapter (`styx-data`) | **DONE** | — | |
 | 4 | Statistical Profiler | PENDING | — | |
 | 5 | Distribution & Account Models (`styx-generator` pt 1) | PENDING | — | |
 | 6 | CPU Generator, RNG, Registry (`styx-generator` pt 2) | PENDING | — | |
@@ -23,10 +23,10 @@
 | 16 | Downstream AML Evaluation, Advanced Models, Paper | PENDING | — | |
 
 ## Environment Action Items (Before Later Phases)
-- [ ] Install `just`, `cargo-deny`, `cargo-llvm-cov` (needed for P1.2)
-- [ ] Install Lean 4 via `elan` (needed for P2.3)
-- [ ] Verify `/usr/lib/wsl/lib` is persisted in `~/.bashrc` `LD_LIBRARY_PATH`
-- [ ] Download IBM AML HI-Small dataset into `data/raw/` and record license in `docs/DATASET_LICENSE.md` (needed for Phase 3)
+- [o] Install `just`, `cargo-deny`, `cargo-llvm-cov` (needed for P1.2)
+- [o] Install Lean 4 via `elan` (needed for P2.3)
+- [o] Verify `/usr/lib/wsl/lib` is persisted in `~/.bashrc` `LD_LIBRARY_PATH`
+- [o] Download IBM AML HI-Small dataset into `data/raw/` and record license in `docs/DATASET_LICENSE.md` (needed for Phase 3)
 
 ## Session Log
 
