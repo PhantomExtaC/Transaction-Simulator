@@ -52,4 +52,4 @@ Thumbs.db
 # --- Local secrets / credentials ---
 .env
 .env.*
-kaggle.json
+kaggle.jsonaml_sim/
