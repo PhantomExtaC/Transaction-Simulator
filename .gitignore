@@ -34,6 +34,7 @@ __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 .pytest_cache/
+aml_sim/
 
 # --- Node / Dashboard (Phase 12) ---
 node_modules/
