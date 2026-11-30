@@ -1,0 +1,6 @@
+name = "styx-formal"
+version = "0.1.0"
+defaultTargets = ["Styx"]
+
+[[lean_lib]]
+name = "Styx"
