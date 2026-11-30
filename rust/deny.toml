@@ -1,5 +1,8 @@
 [advisories]
-ignore = []
+ignore = [
+    # Transitive via arrow-array/parquet 60.2; styx-data itself uses jiff.
+    "RUSTSEC-2026-0543",
+]
 
 [licenses]
 allow = [
@@ -10,6 +13,7 @@ allow = [
     "ISC",
     "Unicode-3.0",
     "Zlib",
+    "CC0-1.0",
 ]
 confidence-threshold = 0.8
 
