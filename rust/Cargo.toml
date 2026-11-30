@@ -30,6 +30,10 @@ styx-api = { version = "0.1.0", path = "crates/styx-api" }
 styx-stream = { version = "0.1.0", path = "crates/styx-stream" }
 styx-validation = { version = "0.1.0", path = "crates/styx-validation" }
 
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+proptest = "1"
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
