@@ -103,5 +103,5 @@ missing_policy = "reject"
 "Bitcoin"      = "Bitcoin"
 
 [companion]
-accounts_file = "HI-Small_Accounts.csv"
+accounts_file = "HI-Small_accounts.csv"
 patterns_file = "HI-Small_Patterns.txt"
