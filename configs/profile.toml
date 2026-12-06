@@ -1,0 +1,19 @@
+# STYX PROTOCOL — Statistical Profiler Configuration (`docs/PROFILE_SPEC.md`)
+
+# Minimum positive rows in a (currency, payment_format) stratum before
+# downstream generators fall back to the currency-level distribution.
+min_stratum_size = 30
+
+# Rare-category detection thresholds (flagged if prob < threshold OR count < min_count).
+rare_prob_threshold = 0.001
+rare_min_count = 10
+
+# Empirical Bayes / Dirichlet smoothing prior strengths (Section 4.3).
+dirichlet_alpha_bank = 5.0
+dirichlet_alpha_categorical = 1.0
+
+# Deterministic seed recorded in profile headers for any optional subsampled metric.
+subsampling_seed = 42
+
+# Emit a structured tracing::info! progress event every N streamed rows.
+progress_log_interval = 500_000

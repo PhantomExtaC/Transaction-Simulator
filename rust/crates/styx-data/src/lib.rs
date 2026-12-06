@@ -5,3 +5,4 @@ pub mod decimal;
 pub mod engine;
 pub mod error;
 pub mod inspect;
+pub mod profile;

@@ -448,7 +448,7 @@ impl AdapterConfig {
     }
 }
 
-fn canonicalize_json(value: serde_json::Value) -> serde_json::Value {
+pub(crate) fn canonicalize_json(value: serde_json::Value) -> serde_json::Value {
     match value {
         serde_json::Value::Object(map) => {
             let sorted: BTreeMap<String, serde_json::Value> = map

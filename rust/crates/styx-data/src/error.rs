@@ -60,4 +60,8 @@ pub enum AdapterError {
     /// Invalid configuration value or missing/incompatible header mapping.
     #[error("schema/config validation failed with {} issue(s)", .0.len())]
     SchemaValidation(Vec<SchemaIssue>),
+
+    /// Processed Parquet input schema or feature-label alignment (`INV-S5`) failure.
+    #[error("profile input alignment error: {0}")]
+    ProfileAlignment(String),
 }
