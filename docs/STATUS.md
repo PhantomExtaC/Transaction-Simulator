@@ -8,7 +8,7 @@
 | 1 | Repository Foundation & Governance | **DONE** | — | P1.1 active; P1.2–P1.4 pending |
 | 2 | Canonical Schema (`styx-core`) + Lean Starter | **DONE** | — | |
 | 3 | Dataset Acquisition & IBM Adapter (`styx-data`) | **DONE** | — | |
-| 4 | Statistical Profiler | PENDING | — | |
+| 4 | Statistical Profiler | **DONE** | Normal baseline (5,073,168 rows; hash 22156be4...) & isolated laundering profile (5,177 rows; 370 pattern attempts) generated with 6 Parquet sidecars; all 22 Python/Rust cross-checks passed | |
 | 5 | Distribution & Account Models (`styx-generator` pt 1) | PENDING | — | |
 | 6 | CPU Generator, RNG, Registry (`styx-generator` pt 2) | PENDING | — | |
 | 7 | Export, Manifests, Invariant Checker, CLI | PENDING | — | |
@@ -27,6 +27,7 @@
 - [o] Install Lean 4 via `elan` (needed for P2.3)
 - [o] Verify `/usr/lib/wsl/lib` is persisted in `~/.bashrc` `LD_LIBRARY_PATH`
 - [o] Download IBM AML HI-Small dataset into `data/raw/` and record license in `docs/DATASET_LICENSE.md` (needed for Phase 3)
+- [x] Run full statistical profiler on HI-Small and record findings in docs/PROFILE_FINDINGS.md
 
 ## Session Log
 

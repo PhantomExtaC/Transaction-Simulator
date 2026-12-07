@@ -30,6 +30,7 @@ styx-api = { version = "0.1.0", path = "crates/styx-api" }
 styx-stream = { version = "0.1.0", path = "crates/styx-stream" }
 styx-validation = { version = "0.1.0", path = "crates/styx-validation" }
 tracing = "0.1"
+clap = { version = "4", features = ["derive"] }
 
 arrow-array = "60.2"
 arrow-schema = "60.2"

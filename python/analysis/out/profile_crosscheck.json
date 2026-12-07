@@ -1,0 +1,310 @@
+{
+  "total_checks": 38,
+  "all_passed": true,
+  "checks": [
+    {
+      "name": "01_normal_row_count",
+      "python": 5073168,
+      "rust": 5073168,
+      "abs_diff": 0.0,
+      "tolerance": 0.0,
+      "passed": true
+    },
+    {
+      "name": "02_laundering_row_count",
+      "python": 5177,
+      "rust": 5177,
+      "abs_diff": 0.0,
+      "tolerance": 0.0,
+      "passed": true
+    },
+    {
+      "name": "03_laundering_prevalence_rate",
+      "python": 0.0010194266045335635,
+      "rust": 0.0010194266045335635,
+      "abs_diff": 0.0,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "04a_USD|ACH_log_mean",
+      "python": 7.156914912910159,
+      "rust": 7.156914912910159,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "04b_USD|ACH_log_std",
+      "python": 3.1729755838682863,
+      "rust": 3.1729755838682863,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "04c_USD|ACH_p10",
+      "python": 3.486763269991802,
+      "rust": 3.486763269991801,
+      "abs_diff": 8.881784197001252e-16,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "04d_USD|ACH_p50",
+      "python": 7.124148095272808,
+      "rust": 7.124148095272808,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "04e_USD|ACH_p90",
+      "python": 11.190277826704573,
+      "rust": 11.190277826704573,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "04f_USD|ACH_p99",
+      "python": 15.929755894365657,
+      "rust": 15.929755894365657,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "05a_USD|Cheque_log_mean",
+      "python": 7.306075520205825,
+      "rust": 7.306075520205825,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "05b_USD|Cheque_log_std",
+      "python": 2.6398422930170677,
+      "rust": 2.639842293017068,
+      "abs_diff": 4.440892098500626e-16,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "05c_USD|Cheque_p10",
+      "python": 4.507116245512703,
+      "rust": 4.507116245512703,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "05d_USD|Cheque_p50",
+      "python": 7.010176479081285,
+      "rust": 7.010176479081284,
+      "abs_diff": 8.881784197001252e-16,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "05e_USD|Cheque_p90",
+      "python": 10.765345751977565,
+      "rust": 10.765345751977565,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "05f_USD|Cheque_p99",
+      "python": 15.208330006008204,
+      "rust": 15.208330006008204,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "06a_EUR|ACH_log_mean",
+      "python": 6.916124349969239,
+      "rust": 6.916124349969239,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "06b_EUR|ACH_log_std",
+      "python": 3.060256280464821,
+      "rust": 3.060256280464821,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "06c_EUR|ACH_p10",
+      "python": 3.359680701459222,
+      "rust": 3.3596807014592214,
+      "abs_diff": 4.440892098500626e-16,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "06d_EUR|ACH_p50",
+      "python": 6.8590848572987975,
+      "rust": 6.8590848572987975,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "06e_EUR|ACH_p90",
+      "python": 10.813955766403371,
+      "rust": 10.813955766403371,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "06f_EUR|ACH_p99",
+      "python": 15.398526933122856,
+      "rust": 15.398526933122854,
+      "abs_diff": 1.7763568394002505e-15,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "13_hour_of_day_max_abs_diff",
+      "python": 0.0,
+      "rust": 0.0,
+      "abs_diff": 0.0,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "14_same_bank_rate",
+      "python": 0.13623676566595075,
+      "rust": 0.13623676566595075,
+      "abs_diff": 0.0,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "15_top20_bank_pair_prob_max_diff",
+      "python": 0.0,
+      "rust": 0.0,
+      "abs_diff": 0.0,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "16_active_account_count",
+      "python": 515011,
+      "rust": 515011,
+      "abs_diff": 0.0,
+      "tolerance": 0.0,
+      "passed": true
+    },
+    {
+      "name": "17a_deg_tx_out_mean",
+      "python": 9.850601249293705,
+      "rust": 9.850601249293705,
+      "abs_diff": 0.0,
+      "tolerance": 1e-10,
+      "passed": true
+    },
+    {
+      "name": "17b_deg_tx_out_std",
+      "python": 284.754298343265,
+      "rust": 284.754298343265,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "18a_deg_tx_in_mean",
+      "python": 9.850601249293705,
+      "rust": 9.850601249293705,
+      "abs_diff": 0.0,
+      "tolerance": 1e-10,
+      "passed": true
+    },
+    {
+      "name": "18b_deg_tx_in_std",
+      "python": 12.967267339519315,
+      "rust": 12.967267339519315,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "19a_deg_unique_out_mean",
+      "python": 1.964866769835984,
+      "rust": 1.964866769835984,
+      "abs_diff": 0.0,
+      "tolerance": 1e-10,
+      "passed": true
+    },
+    {
+      "name": "19b_deg_unique_out_std",
+      "python": 24.19805660333998,
+      "rust": 24.198056603339985,
+      "abs_diff": 3.552713678800501e-15,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "20a_deg_unique_in_mean",
+      "python": 1.964866769835984,
+      "rust": 1.964866769835984,
+      "abs_diff": 0.0,
+      "tolerance": 1e-10,
+      "passed": true
+    },
+    {
+      "name": "20b_deg_unique_in_std",
+      "python": 2.6208320074214706,
+      "rust": 2.6208320074214706,
+      "abs_diff": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "21a_repeated_counterparty_rate",
+      "python": 0.8005333156717853,
+      "rust": 0.8005333156717853,
+      "abs_diff": 0.0,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "21b_pair_multiplicity_1_share",
+      "python": 0.4454990868915575,
+      "rust": 0.4454990868915575,
+      "abs_diff": 0.0,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "22a_self_loop_rate",
+      "python": 0.11653487524954821,
+      "rust": 0.11653487524954821,
+      "abs_diff": 0.0,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "22b_wcc_count",
+      "python": 114834,
+      "rust": 114834,
+      "abs_diff": 0.0,
+      "tolerance": 0.0,
+      "passed": true
+    },
+    {
+      "name": "22c_giant_component_size",
+      "python": 371017,
+      "rust": 371017,
+      "abs_diff": 0.0,
+      "tolerance": 0.0,
+      "passed": true
+    }
+  ]
+}

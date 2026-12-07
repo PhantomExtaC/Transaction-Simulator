@@ -5,13 +5,22 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[[bin]]
+name = "styx"
+path = "src/main.rs"
+
 [dependencies]
+clap.workspace = true
+serde_json.workspace = true
 styx-core.workspace = true
 styx-data.workspace = true
 styx-generator.workspace = true
 styx-fraud.workspace = true
 styx-typologies.workspace = true
 styx-validation.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true
