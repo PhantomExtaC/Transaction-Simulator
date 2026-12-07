@@ -4,8 +4,12 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::profile::account::AccountProfile;
 use crate::profile::categorical::CategoricalProfile;
+use crate::profile::companion::{CompanionAccountsProfile, PatternsCalibrationProfile};
 use crate::profile::numeric::NumericProfile;
+use crate::profile::relational::RelationalProfile;
+use crate::profile::temporal::TemporalProfile;
 
 /// Current SemVer of the `docs/PROFILE_SPEC.md` artifact schema.
 pub const PROFILE_SCHEMA_VERSION: &str = "1.0.0";
@@ -27,7 +31,7 @@ pub struct ProfileHeader {
     pub adapter_config_hash: String,
     /// Canonical SHA-256 of `configs/profile.toml`.
     pub profile_config_hash: String,
-    /// Optional SHA-256 of companion accounts CSV (populated in P4.3 when configured).
+    /// Optional SHA-256 of companion accounts CSV when present and parsed.
     pub companion_accounts_sha256: Option<String>,
     /// Count of `is_fraud == false` rows profiled in the normal artifact.
     pub normal_row_count: u64,
@@ -64,6 +68,14 @@ pub struct NormalProfile {
     pub numeric: NumericProfile,
     /// Categorical marginals, rare-category lists, and conditional probability tables.
     pub categorical: CategoricalProfile,
+    /// Temporal series summary, periodic profiles, inter-arrival burstiness, and active spans.
+    pub temporal: TemporalProfile,
+    /// Per-account summary metrics, activity-class boundaries, and per-currency volume quantiles.
+    pub account: AccountProfile,
+    /// Relational/graph metrics (degrees, pair multiplicity, reciprocity, WCC, optional clustering).
+    pub relational: RelationalProfile,
+    /// Optional aggregate summary from the companion accounts file (`HI-Small_accounts.csv`).
+    pub companion_accounts: Option<CompanionAccountsProfile>,
 }
 
 /// Isolated laundering calibration profile (`laundering/laundering_profile.json`, `D08`).
@@ -80,6 +92,14 @@ pub struct LaunderingProfile {
     pub numeric: NumericProfile,
     /// Categorical & bank transition summaries computed strictly on `is_fraud == true` rows.
     pub categorical: CategoricalProfile,
+    /// Fraction of laundering rows with `source_account == destination_account`.
+    pub laundering_self_loop_rate: f64,
+    /// Fraction of laundering rows with `source_bank == destination_bank`.
+    pub laundering_same_bank_rate: f64,
+    /// Count of distinct synthetic accounts participating in laundering rows.
+    pub unique_laundering_accounts: u64,
+    /// Optional typology calibration statistics parsed from `HI-Small_Patterns.txt`.
+    pub patterns: Option<PatternsCalibrationProfile>,
 }
 
 /// Combined in-memory handle returned by the profiler entry point.

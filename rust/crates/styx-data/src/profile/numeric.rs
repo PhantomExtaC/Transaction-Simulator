@@ -569,13 +569,13 @@ pub(crate) fn norm_zero(v: f64) -> f64 {
 
 /// Neumaier compensated floating-point accumulator (deterministic for fixed-order inputs).
 #[derive(Debug, Default, Clone, Copy)]
-struct NeumaierSum {
+pub(crate) struct NeumaierSum {
     sum: f64,
     comp: f64,
 }
 
 impl NeumaierSum {
-    fn add(&mut self, value: f64) {
+    pub(crate) fn add(&mut self, value: f64) {
         let t = self.sum + value;
         if self.sum.abs() >= value.abs() {
             self.comp += (self.sum - t) + value;
@@ -585,12 +585,12 @@ impl NeumaierSum {
         self.sum = t;
     }
 
-    fn finish(self) -> f64 {
+    pub(crate) fn finish(self) -> f64 {
         self.sum + self.comp
     }
 }
 
-fn neumaier_sum_slice(values: &[f64]) -> f64 {
+pub(crate) fn neumaier_sum_slice(values: &[f64]) -> f64 {
     let mut acc = NeumaierSum::default();
     for &v in values {
         acc.add(v);

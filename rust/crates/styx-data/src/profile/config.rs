@@ -9,6 +9,14 @@ use sha2::{Digest, Sha256};
 use crate::config::canonicalize_json;
 use crate::error::{AdapterError, SchemaIssue};
 
+const fn default_num_activity_classes() -> u8 {
+    5
+}
+
+const fn default_clustering_sample_size() -> usize {
+    10_000
+}
+
 /// Validated profiler settings loaded from `configs/profile.toml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -23,6 +31,18 @@ pub struct ProfileConfig {
     pub dirichlet_alpha_bank: f64,
     /// Dirichlet smoothing prior strength for low-cardinality conditional tables.
     pub dirichlet_alpha_categorical: f64,
+    /// Target number of quantile activity classes (`>= 1`, Section 6.3).
+    #[serde(default = "default_num_activity_classes")]
+    pub num_activity_classes: u8,
+    /// Enable expensive sampled local clustering coefficient computation (default `false`).
+    #[serde(default)]
+    pub compute_clustering: bool,
+    /// Number of degree-`>= 2` nodes sampled when `compute_clustering == true`.
+    #[serde(default = "default_clustering_sample_size")]
+    pub clustering_sample_size: usize,
+    /// Enable expensive community detection (deferred past Milestone 1; default `false`).
+    #[serde(default)]
+    pub compute_communities: bool,
     /// Deterministic seed recorded in the profile header for optional subsampled stats.
     pub subsampling_seed: u64,
     /// Emit a `tracing::info!` progress event every `progress_log_interval` rows.
@@ -37,6 +57,10 @@ impl Default for ProfileConfig {
             rare_min_count: 10,
             dirichlet_alpha_bank: 5.0,
             dirichlet_alpha_categorical: 1.0,
+            num_activity_classes: default_num_activity_classes(),
+            compute_clustering: false,
+            clustering_sample_size: default_clustering_sample_size(),
+            compute_communities: false,
             subsampling_seed: 42,
             progress_log_interval: 500_000,
         }
@@ -84,6 +108,18 @@ impl ProfileConfig {
             issues.push(SchemaIssue::new(
                 "INVALID_DIRICHLET_ALPHA_CATEGORICAL",
                 "dirichlet_alpha_categorical must be finite and >= 0.0",
+            ));
+        }
+        if self.num_activity_classes == 0 {
+            issues.push(SchemaIssue::new(
+                "INVALID_NUM_ACTIVITY_CLASSES",
+                "num_activity_classes must be >= 1",
+            ));
+        }
+        if self.compute_clustering && self.clustering_sample_size == 0 {
+            issues.push(SchemaIssue::new(
+                "INVALID_CLUSTERING_SAMPLE_SIZE",
+                "clustering_sample_size must be >= 1 when compute_clustering is true",
             ));
         }
         if self.progress_log_interval == 0 {

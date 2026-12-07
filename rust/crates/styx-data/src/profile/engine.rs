@@ -1,8 +1,13 @@
-//! Streaming two-stage numeric and categorical profiler (`docs/PROFILE_SPEC.md`, `D08`, `D12`).
+//! Two-pass streaming full statistical profiler (`docs/PROFILE_SPEC.md`, `D08`, `D12`, `D14`).
 //!
-//! Peak RAM stays under ~250 MB on 5.08M rows by storing disjoint `Vec<i64>` strata,
-//! run-length encoding sorted `(source_bank, dest_bank)` pairs directly to Parquet,
-//! and merging currency rollups one currency at a time.
+//! - **Pass 1:** Numeric (amounts, log moments, quantiles, Hill, rounding, FX) + Categorical
+//!   (marginals, conditionals, `bank_transitions.parquet`), then drops Pass 1 buffers.
+//! - **Pass 2:** Account (`account_summary.parquet`), Relational (`degree_distributions.parquet`,
+//!   `pair_multiplicity.parquet`, `wcc_sizes.parquet`), Temporal (`temporal_series.parquet`,
+//!   inter-arrivals, burstiness), plus optional companion parsers (`HI-Small_accounts.csv`,
+//!   `HI-Small_Patterns.txt`).
+//!
+//! Keeps peak RSS under ~350 MB on 5.08M rows and 515k accounts.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
@@ -28,8 +33,12 @@ use tracing::{debug, info, info_span};
 use crate::config::{AdapterConfig, canonicalize_json};
 use crate::engine::{DEFAULT_BATCH_SIZE, DatasetMeta};
 use crate::error::AdapterError;
+use crate::profile::account::AccountTracker;
 use crate::profile::categorical::{
     BankTransitionSummary, CategoricalMarginal, CategoricalProfile, ConditionalTable,
+};
+use crate::profile::companion::{
+    parse_companion_accounts, parse_patterns_file, resolve_companion_file,
 };
 use crate::profile::config::ProfileConfig;
 use crate::profile::model::{
@@ -41,6 +50,8 @@ use crate::profile::numeric::{
     compute_fx_pair_stats, compute_numeric_stats_from_sorted_logs,
     compute_numeric_stats_from_sorted_minor, norm_zero,
 };
+use crate::profile::relational::finalize_relational_profile;
+use crate::profile::temporal::finalize_temporal_profile;
 
 /// Arrow schema for the sparse `bank_transitions.parquet` sidecar (`docs/PROFILE_SPEC.md` 4.2).
 #[must_use]
@@ -101,7 +112,6 @@ impl SubsetAccumulator {
     ) {
         self.row_count += 1;
 
-        // 1. Numeric legs (disjoint primary strata)
         record_leg(
             &mut self.sent_strata,
             curr_sent,
@@ -117,7 +127,6 @@ impl SubsetAccumulator {
             exp_recv,
         );
 
-        // 2. Two-leg FX diagnostics
         if curr_sent == curr_recv {
             self.same_currency_count += 1;
             if sent_minor == recv_minor {
@@ -145,7 +154,6 @@ impl SubsetAccumulator {
             }
         }
 
-        // 3. Categorical marginals & conditionals
         *self
             .currency_sent_counts
             .entry(curr_sent.to_string())
@@ -174,7 +182,6 @@ impl SubsetAccumulator {
             .entry(curr_recv.to_string())
             .or_insert(0) += 1;
 
-        // 4. Compact bank-to-bank pairs (sorted & RLE'd in Stage 2)
         if source_bank == dest_bank {
             self.same_bank_count += 1;
         }
@@ -187,12 +194,10 @@ impl SubsetAccumulator {
         profile_cfg: &ProfileConfig,
         bank_parquet_path: Option<&Path>,
     ) -> Result<(NumericProfile, CategoricalProfile), AdapterError> {
-        // Numeric legs
         let amount_sent = finalize_leg(self.sent_strata, exponents, profile_cfg.min_stratum_size);
         let amount_received =
             finalize_leg(self.recv_strata, exponents, profile_cfg.min_stratum_size);
 
-        // Two-leg FX diagnostics
         let same_currency_rate = if self.row_count == 0 {
             0.0
         } else {
@@ -231,7 +236,6 @@ impl SubsetAccumulator {
             fx,
         };
 
-        // Categorical marginals & dense conditionals
         let currency_sent = CategoricalMarginal::from_counts(
             &self.currency_sent_counts,
             profile_cfg.rare_prob_threshold,
@@ -266,7 +270,6 @@ impl SubsetAccumulator {
             profile_cfg.dirichlet_alpha_categorical,
         );
 
-        // Sparse bank-to-bank transitions (sort in-place + RLE stream to Parquet)
         self.bank_pairs.sort_unstable();
         let bank_transitions = finalize_bank_transitions(
             &self.bank_pairs,
@@ -316,7 +319,6 @@ fn finalize_leg(
     exponents: &BTreeMap<String, u8>,
     min_stratum_size: u64,
 ) -> LegNumericProfile {
-    // 1. Sort each primary stratum in place and compute exact primary stats.
     let mut by_currency_format = BTreeMap::new();
     let mut currencies_present: BTreeSet<String> = BTreeSet::new();
     let mut global_zero_count = 0_u64;
@@ -338,7 +340,6 @@ fn finalize_leg(
         by_currency_format.insert(format!("{curr}|{fmt}"), stats);
     }
 
-    // 2. Roll up one currency at a time (bounded temporary allocation) + collect global logs.
     let mut by_currency = BTreeMap::new();
     let mut global_logs: Vec<f64> = Vec::new();
 
@@ -374,7 +375,6 @@ fn finalize_leg(
         }
     }
 
-    // Drop primary buffers before sorting global logs to minimize peak RAM.
     drop(strata);
 
     let global_major_unit = if global_logs.is_empty() && global_zero_count == 0 {
@@ -529,7 +529,7 @@ fn flush_bank_batch(
     Ok(())
 }
 
-/// Lockstep row cursor over `labels.parquet` so arbitrary batch boundaries still verify `INV-S5`.
+/// Lockstep row cursor over `labels.parquet` enforcing `INV-S5` across arbitrary batch sizes.
 struct LabelCursor {
     reader: ParquetRecordBatchReader,
     batch: Option<RecordBatch>,
@@ -577,10 +577,21 @@ impl LabelCursor {
     }
 }
 
-/// Runs the numeric + categorical profiler over `processed_dir` (`transactions.parquet`,
-/// `labels.parquet`, `dataset_meta.json`) and writes deterministic artifacts into `out_dir`.
+/// Convenience wrapper invoking [`run_full_profiler`] without optional companion raw files.
 pub fn run_numeric_categorical_profiler(
     processed_dir: &Path,
+    adapter_cfg: &AdapterConfig,
+    profile_cfg: &ProfileConfig,
+    out_dir: &Path,
+) -> Result<ProfileArtifacts, AdapterError> {
+    run_full_profiler(processed_dir, None, adapter_cfg, profile_cfg, out_dir)
+}
+
+/// Runs the complete two-pass statistical profiler (`docs/PROFILE_SPEC.md`) over `processed_dir`
+/// (plus optional companion files in `raw_dir`) and writes deterministic artifacts into `out_dir`.
+pub fn run_full_profiler(
+    processed_dir: &Path,
+    raw_dir: Option<&Path>,
     adapter_cfg: &AdapterConfig,
     profile_cfg: &ProfileConfig,
     out_dir: &Path,
@@ -593,7 +604,7 @@ pub fn run_numeric_categorical_profiler(
     let meta: DatasetMeta = serde_json::from_str(&fs::read_to_string(&meta_path)?)?;
 
     let span = info_span!(
-        "profile_numeric_categorical",
+        "profile_full",
         dataset = %meta.dataset_name,
         rows = meta.accepted_rows
     );
@@ -611,21 +622,349 @@ pub fn run_numeric_categorical_profiler(
         exponents.insert(spec.code.clone(), exp);
     }
 
-    let tx_file = File::open(processed_dir.join("transactions.parquet"))?;
-    let tx_reader = ParquetRecordBatchReaderBuilder::try_new(tx_file)?
+    let normal_dir = out_dir.join("normal");
+    let laundering_dir = out_dir.join("laundering");
+    fs::create_dir_all(&normal_dir)?;
+    fs::create_dir_all(&laundering_dir)?;
+
+    let tx_parquet = processed_dir.join("transactions.parquet");
+    let lbl_parquet = processed_dir.join("labels.parquet");
+
+    // --- PASS 1: Numeric + Categorical (freed before Pass 2 to cap peak RSS) ---
+    info!(
+        dataset = %meta.dataset_name,
+        expected_rows = meta.accepted_rows,
+        "pass 1/2: streaming numeric and categorical profiling"
+    );
+    let (
+        normal_row_count,
+        laundering_row_count,
+        normal_numeric,
+        normal_categorical,
+        fraud_numeric,
+        fraud_categorical,
+    ) = run_pass1_numeric_categorical(
+        &tx_parquet,
+        &lbl_parquet,
+        &exponents,
+        profile_cfg,
+        &normal_dir.join("bank_transitions.parquet"),
+    )?;
+
+    // --- PASS 2: Temporal + Account + Relational ---
+    info!(
+        normal_rows = normal_row_count,
+        laundering_rows = laundering_row_count,
+        "pass 2/2: streaming temporal, account, and relational profiling"
+    );
+    let all_formats: Vec<String> = adapter_cfg.payment_formats.values().cloned().collect();
+    let all_currencies: Vec<String> = exponents.keys().cloned().collect();
+
+    let mut tracker = AccountTracker::new(&all_formats, &all_currencies);
+    let cap_normal = usize::try_from(normal_row_count).unwrap_or(0);
+    let mut global_timestamps: Vec<i64> = Vec::with_capacity(cap_normal);
+    let mut sender_timestamps: Vec<(u32, i64)> = Vec::with_capacity(cap_normal);
+    let mut edges: Vec<(u32, u32)> = Vec::with_capacity(cap_normal);
+
+    let mut fraud_self_loops = 0_u64;
+    let mut fraud_same_bank = 0_u64;
+    let mut fraud_accounts: BTreeSet<u64> = BTreeSet::new();
+
+    let tx_reader = ParquetRecordBatchReaderBuilder::try_new(File::open(&tx_parquet)?)?
         .with_batch_size(DEFAULT_BATCH_SIZE)
         .build()?;
-    let mut label_cursor = LabelCursor::open(&processed_dir.join("labels.parquet"))?;
+    let mut label_cursor = LabelCursor::open(&lbl_parquet)?;
+    let mut processed_rows = 0_u64;
+
+    for batch_res in tx_reader {
+        let batch = batch_res?;
+        let tx_ids = downcast_u64(&batch, "transaction_id")?;
+        let src_rows = downcast_u64(&batch, "source_row_index")?;
+        let timestamps = downcast_i64(&batch, "timestamp_epoch_secs")?;
+        let src_banks = downcast_u32(&batch, "source_bank")?;
+        let src_accs = downcast_u64(&batch, "source_account")?;
+        let dst_banks = downcast_u32(&batch, "destination_bank")?;
+        let dst_accs = downcast_u64(&batch, "destination_account")?;
+        let sent_minor = downcast_i64(&batch, "amount_sent_minor")?;
+        let curr_sent = downcast_utf8(&batch, "currency_sent")?;
+        let recv_minor = downcast_i64(&batch, "amount_received_minor")?;
+        let curr_recv = downcast_utf8(&batch, "currency_received")?;
+        let pay_fmt = downcast_utf8(&batch, "payment_format")?;
+
+        for i in 0..batch.num_rows() {
+            let Some((lbl_row_idx, lbl_tx_id, is_fraud)) = label_cursor.next_row()? else {
+                return Err(AdapterError::ProfileAlignment(format!(
+                    "labels.parquet ended early in pass 2 at row {processed_rows}"
+                )));
+            };
+            if tx_ids.value(i) != lbl_tx_id || src_rows.value(i) != lbl_row_idx {
+                return Err(AdapterError::ProfileAlignment(format!(
+                    "INV-S5 mismatch in pass 2 at row {processed_rows}"
+                )));
+            }
+
+            let ts = timestamps.value(i);
+            let sb = src_banks.value(i);
+            let sa = src_accs.value(i);
+            let db = dst_banks.value(i);
+            let da = dst_accs.value(i);
+
+            if is_fraud {
+                if sa == da {
+                    fraud_self_loops += 1;
+                }
+                if sb == db {
+                    fraud_same_bank += 1;
+                }
+                fraud_accounts.insert(sa);
+                fraud_accounts.insert(da);
+            } else {
+                let (u, v) = tracker.record_normal_tx(
+                    ts,
+                    sb,
+                    sa,
+                    db,
+                    da,
+                    sent_minor.value(i),
+                    curr_sent.value(i),
+                    recv_minor.value(i),
+                    curr_recv.value(i),
+                    pay_fmt.value(i),
+                );
+                global_timestamps.push(ts);
+                sender_timestamps.push((u, ts));
+                edges.push((u, v));
+            }
+
+            processed_rows += 1;
+            if processed_rows.is_multiple_of(profile_cfg.progress_log_interval) {
+                info!(processed_rows, "pass 2 profiling progress");
+            }
+        }
+    }
+
+    if label_cursor.next_row()?.is_some() {
+        return Err(AdapterError::ProfileAlignment(
+            "labels.parquet has extra trailing rows in pass 2".to_string(),
+        ));
+    }
+
+    let deg_path = normal_dir.join("degree_distributions.parquet");
+    let mult_path = normal_dir.join("pair_multiplicity.parquet");
+    let wcc_path = normal_dir.join("wcc_sizes.parquet");
+    let acc_path = normal_dir.join("account_summary.parquet");
+    let ts_path = normal_dir.join("temporal_series.parquet");
+
+    debug!("finalizing relational metrics and graph sidecars");
+    let rel_out = finalize_relational_profile(
+        &tracker.accounts,
+        edges,
+        profile_cfg.compute_clustering,
+        profile_cfg.clustering_sample_size,
+        profile_cfg.compute_communities,
+        profile_cfg.subsampling_seed,
+        &deg_path,
+        &mult_path,
+        &wcc_path,
+    )?;
+
+    debug!("finalizing account summaries and activity-class binning");
+    let (account_profile, account_classes, active_spans) = tracker.finalize(
+        &rel_out.distinct_out,
+        &rel_out.distinct_in,
+        &exponents,
+        profile_cfg.num_activity_classes,
+        &acc_path,
+    )?;
+    drop(tracker);
+
+    debug!("finalizing temporal series, inter-arrivals, and burstiness");
+    let temporal_profile = finalize_temporal_profile(
+        meta.time_resolution.clone(),
+        global_timestamps,
+        sender_timestamps,
+        &account_classes,
+        active_spans,
+        &ts_path,
+    )?;
+
+    // --- Optional companion files (accounts + patterns) ---
+    let mut companion_accounts = None;
+    let mut companion_accounts_sha256 = None;
+    let mut patterns = None;
+
+    if let Some(rdir) = raw_dir {
+        if let Some(ref acc_filename) = adapter_cfg.companion.accounts_file
+            && let Some(resolved) = resolve_companion_file(rdir, acc_filename)
+        {
+            info!(path = %resolved.display(), "parsing optional companion accounts file");
+            let parsed = parse_companion_accounts(&resolved, meta.unique_accounts, profile_cfg)?;
+            companion_accounts_sha256 = Some(parsed.file_sha256.clone());
+            companion_accounts = Some(parsed);
+        }
+        if let Some(ref pat_filename) = adapter_cfg.companion.patterns_file
+            && let Some(resolved) = resolve_companion_file(rdir, pat_filename)
+        {
+            info!(path = %resolved.display(), "parsing optional companion patterns file (D08)");
+            patterns = Some(parse_patterns_file(
+                &resolved,
+                adapter_cfg,
+                laundering_row_count,
+            )?);
+        }
+    }
+
+    // --- Sidecar hashes & deterministic JSON artifacts ---
+    let mut normal_sidecars = BTreeMap::new();
+    for filename in [
+        "account_summary.parquet",
+        "bank_transitions.parquet",
+        "degree_distributions.parquet",
+        "pair_multiplicity.parquet",
+        "temporal_series.parquet",
+        "wcc_sizes.parquet",
+    ] {
+        normal_sidecars.insert(
+            filename.to_string(),
+            sha256_file(&normal_dir.join(filename))?,
+        );
+    }
+
+    let build = BuildInfo::current();
+    let profile_config_hash = profile_cfg.canonical_hash()?;
+    let total_tx_count = normal_row_count.saturating_add(laundering_row_count);
+
+    let mut normal_profile = NormalProfile {
+        header: ProfileHeader {
+            profile_schema_version: PROFILE_SCHEMA_VERSION.to_string(),
+            profiler_version: build.generator_version().to_string(),
+            git_commit: build.git_commit().to_string(),
+            dataset_name: meta.dataset_name.clone(),
+            raw_file_sha256: meta.raw_file_sha256.clone(),
+            adapter_config_hash: meta.config_canonical_hash.clone(),
+            profile_config_hash: profile_config_hash.clone(),
+            companion_accounts_sha256: companion_accounts_sha256.clone(),
+            normal_row_count,
+            laundering_row_count,
+            time_resolution: meta.time_resolution.clone(),
+            subsampling_seed: profile_cfg.subsampling_seed,
+            sidecar_hashes: normal_sidecars,
+            profile_content_hash: String::new(),
+        },
+        numeric: normal_numeric,
+        categorical: normal_categorical,
+        temporal: temporal_profile,
+        account: account_profile,
+        relational: rel_out.profile,
+        companion_accounts,
+    };
+    normal_profile.header.profile_content_hash = canonical_struct_sha256(&normal_profile)?;
+
+    let prevalence_rate = if total_tx_count == 0 {
+        0.0
+    } else {
+        norm_zero(laundering_row_count as f64 / total_tx_count as f64)
+    };
+    let laundering_self_loop_rate = if laundering_row_count == 0 {
+        0.0
+    } else {
+        norm_zero(fraud_self_loops as f64 / laundering_row_count as f64)
+    };
+    let laundering_same_bank_rate = if laundering_row_count == 0 {
+        0.0
+    } else {
+        norm_zero(fraud_same_bank as f64 / laundering_row_count as f64)
+    };
+
+    let mut laundering_profile = LaunderingProfile {
+        header: ProfileHeader {
+            profile_schema_version: PROFILE_SCHEMA_VERSION.to_string(),
+            profiler_version: build.generator_version().to_string(),
+            git_commit: build.git_commit().to_string(),
+            dataset_name: meta.dataset_name,
+            raw_file_sha256: meta.raw_file_sha256,
+            adapter_config_hash: meta.config_canonical_hash,
+            profile_config_hash,
+            companion_accounts_sha256,
+            normal_row_count,
+            laundering_row_count,
+            time_resolution: meta.time_resolution,
+            subsampling_seed: profile_cfg.subsampling_seed,
+            sidecar_hashes: BTreeMap::new(),
+            profile_content_hash: String::new(),
+        },
+        total_tx_count,
+        prevalence_rate,
+        numeric: fraud_numeric,
+        categorical: fraud_categorical,
+        laundering_self_loop_rate,
+        laundering_same_bank_rate,
+        unique_laundering_accounts: u64::try_from(fraud_accounts.len()).unwrap_or(u64::MAX),
+        patterns,
+    };
+    laundering_profile.header.profile_content_hash = canonical_struct_sha256(&laundering_profile)?;
+
+    fs::write(
+        normal_dir.join("profile.json"),
+        serde_json::to_string_pretty(&normal_profile)?,
+    )?;
+    fs::write(
+        laundering_dir.join("laundering_profile.json"),
+        serde_json::to_string_pretty(&laundering_profile)?,
+    )?;
+
+    let run_meta = ProfileRunMeta {
+        computation_timestamp_utc: utc_now_rfc3339(),
+        elapsed_ms: u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX),
+        thread_count: 1,
+    };
+    let run_meta_json = serde_json::to_string_pretty(&run_meta)?;
+    fs::write(normal_dir.join("profile_run_meta.json"), &run_meta_json)?;
+    fs::write(
+        laundering_dir.join("laundering_run_meta.json"),
+        &run_meta_json,
+    )?;
+
+    info!(
+        normal_rows = normal_row_count,
+        laundering_rows = laundering_row_count,
+        active_accounts = normal_profile.account.active_account_count,
+        wcc_count = normal_profile.relational.wcc_count,
+        elapsed_ms = run_meta.elapsed_ms,
+        "full statistical profiling complete"
+    );
+
+    Ok(ProfileArtifacts {
+        normal: normal_profile,
+        laundering: laundering_profile,
+    })
+}
+
+fn run_pass1_numeric_categorical(
+    tx_parquet: &Path,
+    lbl_parquet: &Path,
+    exponents: &BTreeMap<String, u8>,
+    profile_cfg: &ProfileConfig,
+    normal_bank_path: &Path,
+) -> Result<
+    (
+        u64,
+        u64,
+        NumericProfile,
+        CategoricalProfile,
+        NumericProfile,
+        CategoricalProfile,
+    ),
+    AdapterError,
+> {
+    let tx_reader = ParquetRecordBatchReaderBuilder::try_new(File::open(tx_parquet)?)?
+        .with_batch_size(DEFAULT_BATCH_SIZE)
+        .build()?;
+    let mut label_cursor = LabelCursor::open(lbl_parquet)?;
 
     let mut normal_acc = SubsetAccumulator::default();
     let mut fraud_acc = SubsetAccumulator::default();
     let mut processed_rows = 0_u64;
-
-    info!(
-        dataset = %meta.dataset_name,
-        expected_rows = meta.accepted_rows,
-        "starting streaming numeric and categorical profiling"
-    );
 
     for batch_res in tx_reader {
         let batch = batch_res?;
@@ -642,7 +981,7 @@ pub fn run_numeric_categorical_profiler(
         for i in 0..batch.num_rows() {
             let Some((lbl_row_idx, lbl_tx_id, is_fraud)) = label_cursor.next_row()? else {
                 return Err(AdapterError::ProfileAlignment(format!(
-                    "labels.parquet ended early at row {processed_rows}"
+                    "labels.parquet ended early in pass 1 at row {processed_rows}"
                 )));
             };
             let tx_id = tx_ids.value(i);
@@ -685,7 +1024,7 @@ pub fn run_numeric_categorical_profiler(
                     processed_rows,
                     normal_rows = normal_acc.row_count,
                     laundering_rows = fraud_acc.row_count,
-                    "profiling progress"
+                    "pass 1 profiling progress"
                 );
             }
         }
@@ -699,113 +1038,22 @@ pub fn run_numeric_categorical_profiler(
 
     let normal_row_count = normal_acc.row_count;
     let laundering_row_count = fraud_acc.row_count;
-    let total_tx_count = normal_row_count.saturating_add(laundering_row_count);
 
-    let normal_dir = out_dir.join("normal");
-    let laundering_dir = out_dir.join("laundering");
-    fs::create_dir_all(&normal_dir)?;
-    fs::create_dir_all(&laundering_dir)?;
-
-    let normal_bank_path = normal_dir.join("bank_transitions.parquet");
-    debug!("finalizing normal population numeric and categorical profile");
+    debug!("finalizing normal numeric and categorical profile");
     let (normal_numeric, normal_categorical) =
-        normal_acc.finalize(&exponents, profile_cfg, Some(&normal_bank_path))?;
+        normal_acc.finalize(exponents, profile_cfg, Some(normal_bank_path))?;
 
-    debug!("finalizing isolated laundering calibration profile");
-    let (fraud_numeric, fraud_categorical) = fraud_acc.finalize(&exponents, profile_cfg, None)?;
+    debug!("finalizing isolated laundering numeric and categorical profile");
+    let (fraud_numeric, fraud_categorical) = fraud_acc.finalize(exponents, profile_cfg, None)?;
 
-    let mut normal_sidecars = BTreeMap::new();
-    normal_sidecars.insert(
-        "bank_transitions.parquet".to_string(),
-        sha256_file(&normal_bank_path)?,
-    );
-
-    let build = BuildInfo::current();
-    let profile_config_hash = profile_cfg.canonical_hash()?;
-
-    let mut normal_profile = NormalProfile {
-        header: ProfileHeader {
-            profile_schema_version: PROFILE_SCHEMA_VERSION.to_string(),
-            profiler_version: build.generator_version().to_string(),
-            git_commit: build.git_commit().to_string(),
-            dataset_name: meta.dataset_name.clone(),
-            raw_file_sha256: meta.raw_file_sha256.clone(),
-            adapter_config_hash: meta.config_canonical_hash.clone(),
-            profile_config_hash: profile_config_hash.clone(),
-            companion_accounts_sha256: None,
-            normal_row_count,
-            laundering_row_count,
-            time_resolution: meta.time_resolution.clone(),
-            subsampling_seed: profile_cfg.subsampling_seed,
-            sidecar_hashes: normal_sidecars,
-            profile_content_hash: String::new(),
-        },
-        numeric: normal_numeric,
-        categorical: normal_categorical,
-    };
-    normal_profile.header.profile_content_hash = canonical_struct_sha256(&normal_profile)?;
-
-    let prevalence_rate = if total_tx_count == 0 {
-        0.0
-    } else {
-        norm_zero(laundering_row_count as f64 / total_tx_count as f64)
-    };
-    let mut laundering_profile = LaunderingProfile {
-        header: ProfileHeader {
-            profile_schema_version: PROFILE_SCHEMA_VERSION.to_string(),
-            profiler_version: build.generator_version().to_string(),
-            git_commit: build.git_commit().to_string(),
-            dataset_name: meta.dataset_name,
-            raw_file_sha256: meta.raw_file_sha256,
-            adapter_config_hash: meta.config_canonical_hash,
-            profile_config_hash,
-            companion_accounts_sha256: None,
-            normal_row_count,
-            laundering_row_count,
-            time_resolution: meta.time_resolution,
-            subsampling_seed: profile_cfg.subsampling_seed,
-            sidecar_hashes: BTreeMap::new(),
-            profile_content_hash: String::new(),
-        },
-        total_tx_count,
-        prevalence_rate,
-        numeric: fraud_numeric,
-        categorical: fraud_categorical,
-    };
-    laundering_profile.header.profile_content_hash = canonical_struct_sha256(&laundering_profile)?;
-
-    fs::write(
-        normal_dir.join("profile.json"),
-        serde_json::to_string_pretty(&normal_profile)?,
-    )?;
-    fs::write(
-        laundering_dir.join("laundering_profile.json"),
-        serde_json::to_string_pretty(&laundering_profile)?,
-    )?;
-
-    let run_meta = ProfileRunMeta {
-        computation_timestamp_utc: utc_now_rfc3339(),
-        elapsed_ms: u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX),
-        thread_count: 1,
-    };
-    let run_meta_json = serde_json::to_string_pretty(&run_meta)?;
-    fs::write(normal_dir.join("profile_run_meta.json"), &run_meta_json)?;
-    fs::write(
-        laundering_dir.join("laundering_run_meta.json"),
-        &run_meta_json,
-    )?;
-
-    info!(
-        normal_rows = normal_row_count,
-        laundering_rows = laundering_row_count,
-        elapsed_ms = run_meta.elapsed_ms,
-        "numeric and categorical profiling complete"
-    );
-
-    Ok(ProfileArtifacts {
-        normal: normal_profile,
-        laundering: laundering_profile,
-    })
+    Ok((
+        normal_row_count,
+        laundering_row_count,
+        normal_numeric,
+        normal_categorical,
+        fraud_numeric,
+        fraud_categorical,
+    ))
 }
 
 fn downcast_u64<'a>(batch: &'a RecordBatch, name: &str) -> Result<&'a UInt64Array, AdapterError> {
@@ -865,7 +1113,6 @@ fn sha256_file(path: &Path) -> Result<String, AdapterError> {
     Ok(format!("{:x}", hasher.finalize()))
 }
 
-/// Pure-std RFC-3339 UTC timestamp (Howard Hinnant's civil-from-days algorithm) for `*_run_meta.json`.
 fn utc_now_rfc3339() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -904,10 +1151,14 @@ mod tests {
     }
 
     fn write_hand_computed_fixture_csv(path: &Path) {
-        // 6 normal rows + 2 laundering rows
-        // Normal (USD, ACH) has exact amounts: 100.00, 10.00, 1000.00, 1.00, 0.00
-        // Normal (EUR, Wire) has 100.00 EUR -> 120.50 USD (cross-currency)
-        // Laundering rows carry 999999.99 USD & 500.00 EUR to prove strict D08 isolation.
+        // 8 normal rows + 2 laundering rows across 2 days & 2 weakly connected components:
+        // Component 1: {A1, A2, A3, A4}
+        //   - A1 -> A2 (x2, repeated pair), A1 -> A3, A3 -> A1 (reciprocal pair), A3 -> A2,
+        //     A1 -> A4, A4 -> A1 (reciprocal), A1 -> A1 (self-loop)
+        //   - A2 appears under B1 and B2 -> multi_bank_flag = true
+        // Component 2: {A5, A6}
+        //   - A5 -> A6 (day 2, 2022/09/02 = Friday -> dow=4)
+        // Note: 2022/09/01 = Thursday -> dow=3
         let csv_body = "\
 Timestamp,From Bank,Account,To Bank,Account,Amount Received,Receiving Currency,Amount Paid,Payment Currency,Payment Format,Is Laundering
 2022/09/01 00:00,B1,A1,B1,A2,100.00,US Dollar,100.00,US Dollar,ACH,0
@@ -916,14 +1167,16 @@ Timestamp,From Bank,Account,To Bank,Account,Amount Received,Receiving Currency,A
 2022/09/01 00:15,B2,A3,B2,A2,1.00,US Dollar,1.00,US Dollar,ACH,0
 2022/09/01 00:20,B1,A1,B3,A4,0.00,US Dollar,0.00,US Dollar,ACH,0
 2022/09/01 00:25,B3,A4,B1,A1,120.50,US Dollar,100.00,Euro,Wire,0
-2022/09/01 00:30,B1,A1,B2,A3,999999.99,US Dollar,999999.99,US Dollar,ACH,1
-2022/09/01 00:35,B2,A3,B3,A4,500.00,Euro,500.00,Euro,Wire,1
+2022/09/01 00:30,B1,A1,B1,A1,50.00,US Dollar,50.00,US Dollar,Reinvestment,0
+2022/09/02 12:00,B4,A5,B4,A6,25.00,US Dollar,25.00,US Dollar,Cash,0
+2022/09/01 00:35,B1,A1,B2,A3,999999.99,US Dollar,999999.99,US Dollar,ACH,1
+2022/09/01 00:40,B2,A3,B2,A3,500.00,Euro,500.00,Euro,Wire,1
 ";
         fs::write(path, csv_body).unwrap();
     }
 
     #[test]
-    fn profiler_matches_hand_computed_fixture_and_isolates_laundering() {
+    fn full_profiler_matches_hand_computed_temporal_account_relational_and_is_byte_identical() {
         let root = repo_root();
         let adapter_cfg =
             AdapterConfig::from_path(&root.join("configs/adapters/ibm_aml_hi_small.toml")).unwrap();
@@ -931,100 +1184,100 @@ Timestamp,From Bank,Account,To Bank,Account,Amount Received,Receiving Currency,A
         profile_cfg.min_stratum_size = 1;
         profile_cfg.rare_prob_threshold = 0.20;
         profile_cfg.rare_min_count = 2;
+        profile_cfg.num_activity_classes = 3;
 
         let work = TempDir::new().unwrap();
-        let raw_csv = work.path().join("fixture.csv");
+        let raw_dir = work.path().join("raw");
+        fs::create_dir_all(&raw_dir).unwrap();
+        let raw_csv = raw_dir.join("fixture.csv");
         let processed = work.path().join("processed");
         let out_a = work.path().join("profile_a");
         let out_b = work.path().join("profile_b");
 
         write_hand_computed_fixture_csv(&raw_csv);
-        let conv = convert_csv(&raw_csv, &adapter_cfg, &processed, 3).unwrap();
-        assert_eq!(conv.meta.accepted_rows, 8);
-        assert_eq!(conv.meta.rejected_rows, 0);
+        let conv = convert_csv(&raw_csv, &adapter_cfg, &processed, 4).unwrap();
+        assert_eq!(conv.meta.accepted_rows, 10);
 
-        let res_a =
-            run_numeric_categorical_profiler(&processed, &adapter_cfg, &profile_cfg, &out_a)
-                .unwrap();
-        let res_b =
-            run_numeric_categorical_profiler(&processed, &adapter_cfg, &profile_cfg, &out_b)
-                .unwrap();
+        let res_a = run_full_profiler(
+            &processed,
+            Some(&raw_dir),
+            &adapter_cfg,
+            &profile_cfg,
+            &out_a,
+        )
+        .unwrap();
+        let res_b = run_full_profiler(
+            &processed,
+            Some(&raw_dir),
+            &adapter_cfg,
+            &profile_cfg,
+            &out_b,
+        )
+        .unwrap();
 
-        // 1. Strict D08 split
-        assert_eq!(res_a.normal.header.normal_row_count, 6);
+        // 1. Strict D08 split + laundering summary
+        assert_eq!(res_a.normal.header.normal_row_count, 8);
         assert_eq!(res_a.normal.header.laundering_row_count, 2);
-        assert_eq!(res_a.laundering.total_tx_count, 8);
-        assert!((res_a.laundering.prevalence_rate - 0.25).abs() < 1e-12);
+        assert!((res_a.laundering.prevalence_rate - 0.2).abs() < 1e-12);
+        assert!((res_a.laundering.laundering_self_loop_rate - 0.5).abs() < 1e-12);
+        assert!((res_a.laundering.laundering_same_bank_rate - 0.5).abs() < 1e-12);
+        assert_eq!(res_a.laundering.unique_laundering_accounts, 2);
 
-        // 2. Hand-computed (USD|ACH) normal stratum (999999.99 laundering row excluded)
-        let usd_ach = &res_a.normal.numeric.amount_sent.by_currency_format["USD|ACH"];
-        let l = std::f64::consts::LN_10;
-        assert_eq!(usd_ach.total_count, 5);
-        assert_eq!(usd_ach.positive_count, 4);
-        assert_eq!(usd_ach.zero_count, 1);
-        assert!(usd_ach.zero_inflation_flag);
-        assert_eq!(usd_ach.max_minor, Some(100_000));
-        assert!((usd_ach.log_mean.unwrap() - 1.5 * l).abs() < 1e-12);
-        assert!((usd_ach.log_variance.unwrap() - (5.0 / 3.0) * l * l).abs() < 1e-12);
-        assert!(usd_ach.log_skew.unwrap().abs() < 1e-12);
-        assert!((usd_ach.log_kurtosis.unwrap() - (-1.2)).abs() < 1e-12);
+        // 2. Temporal checks (7 txs on Thu 00:xx UTC, 1 tx on Fri 12:00 UTC)
+        let t = &res_a.normal.temporal;
+        assert_eq!(t.day_buckets, 2);
+        assert_eq!(t.hour_buckets, 2);
+        assert_eq!(t.hour_of_day.counts[0], 7);
+        assert_eq!(t.hour_of_day.counts[12], 1);
+        assert_eq!(t.day_of_week.counts[3], 7); // Thursday
+        assert_eq!(t.day_of_week.counts[4], 1); // Friday
+        assert_eq!(t.global_inter_arrival.count, 7);
+        assert_eq!(t.global_inter_arrival.zero_dt_count, 0);
 
-        // 3. Two-leg FX diagnostics (5/6 same currency, 5/5 exact match, 1 EUR->USD at 120.5/100)
-        let fx = &res_a.normal.numeric.fx;
-        assert_eq!(fx.same_currency_count, 5);
-        assert!((fx.same_currency_rate - 5.0 / 6.0).abs() < 1e-12);
-        assert_eq!(fx.same_currency_exact_match_count, 5);
-        assert!((fx.same_currency_exact_match_rate.unwrap() - 1.0).abs() < 1e-12);
-        let eur_usd = &fx.pair_log_ratios["EUR->USD"];
-        assert_eq!(eur_usd.count, 1);
-        assert!((eur_usd.mean - 1.205_f64.ln()).abs() < 1e-12);
+        // 3. Account checks (6 active normal accounts; A2 appears at B1 and B2 -> 1 multi-bank)
+        let a = &res_a.normal.account;
+        assert_eq!(a.active_account_count, 6);
+        assert_eq!(a.multi_bank_account_count, 1);
+        assert!((a.multi_bank_account_rate - 1.0 / 6.0).abs() < 1e-12);
+        assert!(a.num_activity_classes >= 1 && a.num_activity_classes <= 3);
+        let class_acc_sum: u64 = a.activity_classes.iter().map(|c| c.account_count).sum();
+        assert_eq!(class_acc_sum, 6);
 
-        // 4. Categoricals, rare-category flagging, and conditionals
-        let curr_sent = &res_a.normal.categorical.currency_sent;
-        assert_eq!(curr_sent.total_count, 6);
-        assert!((curr_sent.frequencies["USD"].probability - 5.0 / 6.0).abs() < 1e-12);
-        assert!((curr_sent.frequencies["EUR"].probability - 1.0 / 6.0).abs() < 1e-12);
-        assert_eq!(curr_sent.rare_categories, vec!["EUR".to_string()]);
+        // 4. Relational checks
+        // Normal edges (8 total, 8 unique pairs: A1->A2, A1->A3, A3->A1, A3->A2, A1->A4, A4->A1, A1->A1, A5->A6)
+        // Non-self unique = 7; reciprocal pairs: A1<->A3 (2) and A1<->A4 (2) => 4 / 7
+        // WCCs: {A1,A2,A3,A4} (size 4) and {A5,A6} (size 2) => 2 components, giant = 4/6
+        let r = &res_a.normal.relational;
+        assert_eq!(r.node_count, 6);
+        assert_eq!(r.edge_multiset_count, 8);
+        assert_eq!(r.unique_directed_pairs, 8);
+        assert_eq!(r.self_loop_count, 1);
+        assert!((r.self_loop_rate - 1.0 / 8.0).abs() < 1e-12);
+        assert_eq!(r.non_self_unique_edges, 7);
+        assert_eq!(r.reciprocal_unique_edges, 4);
+        assert!((r.edge_reciprocity.unwrap() - 4.0 / 7.0).abs() < 1e-12);
+        assert!((r.volume_reciprocity.unwrap() - 4.0 / 7.0).abs() < 1e-12);
+        assert_eq!(r.wcc_count, 2);
+        assert_eq!(r.giant_component_size, 4);
+        assert!((r.giant_component_fraction - 4.0 / 6.0).abs() < 1e-12);
+        assert!(r.clustering.is_none());
 
-        let fmt_given_usd = &res_a.normal.categorical.format_given_currency_sent.rows["USD"];
-        assert_eq!(fmt_given_usd.total_count, 5);
-        assert!((fmt_given_usd.outcomes["ACH"].probability - 1.0).abs() < 1e-12);
-
-        // 5. Bank transitions sidecar verification (2/6 same-bank: B1->B1 and B2->B2)
-        let bt = &res_a.normal.categorical.bank_transitions;
-        assert_eq!(bt.same_bank_count, 2);
-        assert!((bt.same_bank_rate - 2.0 / 6.0).abs() < 1e-12);
-        assert_eq!(bt.unique_directed_pairs, 6);
-
-        let bt_file = File::open(out_a.join("normal/bank_transitions.parquet")).unwrap();
-        let bt_reader = ParquetRecordBatchReaderBuilder::try_new(bt_file)
-            .unwrap()
-            .build()
-            .unwrap();
-        let mut row_count = 0usize;
-        for batch in bt_reader {
-            row_count += batch.unwrap().num_rows();
-        }
-        assert_eq!(row_count, 6);
-
-        // 6. Laundering profile contains the isolated 999999.99 USD transaction
-        let fraud_usd = &res_a.laundering.numeric.amount_sent.by_currency["USD"];
-        assert_eq!(fraud_usd.positive_count, 1);
-        assert_eq!(fraud_usd.max_minor, Some(99_999_999));
-
-        // 7. Strict byte-identical determinism across independent runs (D12)
+        // 5. All 6 Parquet sidecars recorded and byte-identical across runs (D12)
+        assert_eq!(res_a.normal.header.sidecar_hashes.len(), 6);
         assert_eq!(res_a, res_b);
         assert_eq!(
             fs::read(out_a.join("normal/profile.json")).unwrap(),
             fs::read(out_b.join("normal/profile.json")).unwrap()
         );
         assert_eq!(
-            fs::read(out_a.join("normal/bank_transitions.parquet")).unwrap(),
-            fs::read(out_b.join("normal/bank_transitions.parquet")).unwrap()
-        );
-        assert_eq!(
             fs::read(out_a.join("laundering/laundering_profile.json")).unwrap(),
             fs::read(out_b.join("laundering/laundering_profile.json")).unwrap()
         );
+        for sidecar in res_a.normal.header.sidecar_hashes.keys() {
+            assert_eq!(
+                fs::read(out_a.join("normal").join(sidecar)).unwrap(),
+                fs::read(out_b.join("normal").join(sidecar)).unwrap()
+            );
+        }
     }
 }

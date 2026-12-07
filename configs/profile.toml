@@ -12,6 +12,14 @@ rare_min_count = 10
 dirichlet_alpha_bank = 5.0
 dirichlet_alpha_categorical = 1.0
 
+# Target number of quantile activity classes for account binning (Section 6.3).
+num_activity_classes = 5
+
+# Optional expensive graph metrics (explicitly disabled by default for Milestone 1).
+compute_clustering = false
+clustering_sample_size = 10_000
+compute_communities = false
+
 # Deterministic seed recorded in profile headers for any optional subsampled metric.
 subsampling_seed = 42
 
