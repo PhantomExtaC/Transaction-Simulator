@@ -11,3 +11,5 @@ pub mod time;
 pub mod transaction;
 pub mod truth;
 pub mod validation;
+
+pub mod rng;
