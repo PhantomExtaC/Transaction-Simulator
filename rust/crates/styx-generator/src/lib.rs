@@ -5,4 +5,5 @@
 pub mod error;
 pub mod loader;
 pub mod models;
+pub mod registry;
 pub mod rng;

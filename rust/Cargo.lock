@@ -1094,6 +1094,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "sha2",
  "styx-core",
  "styx-data",
  "tempfile",
