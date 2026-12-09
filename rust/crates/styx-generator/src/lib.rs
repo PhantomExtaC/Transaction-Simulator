@@ -4,6 +4,7 @@
 
 pub mod engine;
 pub mod error;
+pub mod export;
 pub mod graph;
 pub mod loader;
 pub mod models;

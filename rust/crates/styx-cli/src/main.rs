@@ -27,6 +27,12 @@ enum Commands {
         #[command(subcommand)]
         action: ProfileCommands,
     },
+    /// Verify all output file hashes and row counts against simulation_manifest.json.
+    Verify {
+        /// Path to the simulation export directory containing simulation_manifest.json.
+        #[arg(long)]
+        dir: std::path::PathBuf,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -48,6 +54,24 @@ enum ProfileCommands {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match cli.command {
+        Commands::Verify { dir } => {
+            match styx_generator::export::manifest::verify_export_dir(&dir) {
+                Ok(report) => {
+                    println!(
+                        "VERIFIED simulation_id={} files={} tx_rows={} dataset_sha256={}",
+                        report.simulation_id,
+                        report.verified_files,
+                        report.transaction_rows,
+                        report.dataset_sha256
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("VERIFICATION FAILED: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Commands::Version => {
             let info = BuildInfo::current();
             println!(
@@ -57,6 +81,7 @@ fn main() -> ExitCode {
             );
             ExitCode::SUCCESS
         }
+
         Commands::Profile { action } => match action {
             ProfileCommands::Report { profile_dir, out } => {
                 match report::generate_profile_report(&profile_dir, &out) {
