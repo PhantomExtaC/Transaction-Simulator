@@ -33,6 +33,17 @@ enum Commands {
         #[arg(long)]
         dir: std::path::PathBuf,
     },
+    /// Validate all INV-T*, INV-A*, INV-S*, and INV-E* invariants over an exported directory.
+    Check {
+        /// Path to the simulation export directory.
+        dir: std::path::PathBuf,
+        /// Emit the full check report as JSON instead of human-readable text.
+        #[arg(long)]
+        json: bool,
+        /// Timestamp grid resolution ("minute" or "second").
+        #[arg(long, default_value = "minute")]
+        resolution: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -96,5 +107,50 @@ fn main() -> ExitCode {
                 }
             }
         },
+        Commands::Check {
+            dir,
+            json,
+            resolution,
+        } => {
+            let time_resolution = match resolution.to_ascii_lowercase().as_str() {
+                "minute" => styx_core::time::TimeResolution::Minute,
+                "second" => styx_core::time::TimeResolution::Second,
+                other => {
+                    eprintln!("INVALID --resolution `{other}`: expected `minute` or `second`");
+                    std::process::exit(2);
+                }
+            };
+            let cfg = styx_validation::CheckConfig {
+                time_resolution,
+                ..styx_validation::CheckConfig::default()
+            };
+            match styx_validation::check_export_dir(&dir, &cfg) {
+                Ok(report) => {
+                    if json {
+                        match serde_json::to_string_pretty(&report) {
+                            Ok(s) => println!("{s}"),
+                            Err(e) => {
+                                eprintln!("FAILED TO SERIALIZE REPORT: {e}");
+                                std::process::exit(1);
+                            }
+                        }
+                    } else if report.passed {
+                        println!("{}", report.format_text());
+                    } else {
+                        eprintln!("{}", report.format_text());
+                    }
+
+                    if report.passed {
+                        ExitCode::SUCCESS
+                    } else {
+                        ExitCode::FAILURE
+                    }
+                }
+                Err(e) => {
+                    eprintln!("CHECK ERROR: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
     }
 }
