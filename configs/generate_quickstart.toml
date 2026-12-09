@@ -1,0 +1,17 @@
+# Milestone-1 Quickstart generation config (10,000 normal transactions)
+adapter_config = "configs/adapters/ibm_aml_hi_small.toml"
+profile_dir = "output/quickstart/profile"
+output_dir = "output/quickstart/export"
+export_csv = false
+
+[seeds]
+population = 1465473025
+behaviour = 1465473026
+
+[generator]
+target_tx_count = 10000
+batch_size = 2500
+num_threads = 2
+amount_jitter_scale = 0.25
+preference_affinity = 0.70
+scaling_exponent = 0.85

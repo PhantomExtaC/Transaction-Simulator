@@ -11,13 +11,16 @@ path = "src/main.rs"
 
 [dependencies]
 clap.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 styx-core.workspace = true
 styx-data.workspace = true
 styx-generator.workspace = true
-styx-fraud.workspace = true
+#styx-fraud.workspace = true
 styx-typologies.workspace = true
 styx-validation.workspace = true
+thiserror.workspace = true
+toml.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
