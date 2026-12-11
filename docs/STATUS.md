@@ -9,9 +9,9 @@
 | 2 | Canonical Schema (`styx-core`) + Lean Starter | **DONE** | — | |
 | 3 | Dataset Acquisition & IBM Adapter (`styx-data`) | **DONE** | — | |
 | 4 | Statistical Profiler | **DONE** | Normal baseline (5,073,168 rows; hash 22156be4...) & isolated laundering profile (5,177 rows; 370 pattern attempts) generated with 6 Parquet sidecars; all 22 Python/Rust cross-checks passed | |
-| 5 | Distribution & Account Models (`styx-generator` pt 1) | PENDING | — | |
-| 6 | CPU Generator, RNG, Registry (`styx-generator` pt 2) | PENDING | — | |
-| 7 | Export, Manifests, Invariant Checker, CLI | PENDING | — | |
+| 5 | Distribution & Account Models (`styx-generator` pt 1) | **DONE** | — | |
+| 6 | CPU Generator, RNG, Registry (`styx-generator` pt 2) | **DONE** | — | |
+| 7 | Export, Manifests, Invariant Checker, CLI | **DONE** | — | |
 | 8 | Validation v1 & **Milestone 1 Gate** | PENDING | — | |
 | 9 | Typology Knowledge Base (`styx-typologies`) | PENDING | — | |
 | 10 | Fraud Injection Engine (`styx-fraud`) & **Milestone 2** | PENDING | — | |

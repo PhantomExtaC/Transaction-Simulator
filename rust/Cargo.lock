@@ -1056,14 +1056,16 @@ name = "styx-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "serde",
  "serde_json",
  "styx-core",
  "styx-data",
- "styx-fraud",
  "styx-generator",
  "styx-typologies",
  "styx-validation",
  "tempfile",
+ "thiserror",
+ "toml",
 ]
 
 [[package]]
